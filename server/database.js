@@ -218,6 +218,26 @@ export async function initDatabase() {
         "ALTER TABLE password_resets ADD COLUMN attempts INT DEFAULT 0",
         "CREATE UNIQUE INDEX idx_orders_razorpay_payment_id ON orders (razorpay_payment_id)",
         "ALTER TABLE media_files MODIFY COLUMN data LONGBLOB NOT NULL",
+        "ALTER TABLE coupons ADD COLUMN expires_at DATETIME NULL",
+        "ALTER TABLE coupons ADD COLUMN max_uses INT NULL",
+        "ALTER TABLE coupons ADD COLUMN used_count INT DEFAULT 0",
+        "ALTER TABLE coupons ADD COLUMN is_hidden TINYINT DEFAULT 0",
+        "ALTER TABLE orders ADD COLUMN stock_deducted TINYINT DEFAULT 1",
+        "ALTER TABLE orders ADD COLUMN user_id VARCHAR(191)",
+        "ALTER TABLE razorpay_intents ADD COLUMN breakdown LONGTEXT",
+        "ALTER TABLE razorpay_intents ADD COLUMN user_id VARCHAR(191)",
+        "ALTER TABLE razorpay_intents ADD COLUMN reserved TINYINT DEFAULT 0",
+        "ALTER TABLE razorpay_intents ADD COLUMN expires_at VARCHAR(40)",
+        `CREATE TABLE IF NOT EXISTS admin_logs (
+          id VARCHAR(191) PRIMARY KEY,
+          admin_id VARCHAR(191),
+          admin_email VARCHAR(191),
+          action VARCHAR(100) NOT NULL,
+          target VARCHAR(191),
+          details TEXT,
+          ip VARCHAR(100),
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )`,
       ];
       for (const sql of mysqlMigrations) {
         try {
@@ -234,7 +254,7 @@ export async function initDatabase() {
   } else {
     if (!sqliteDb) {
       const { default: Database } = await import('better-sqlite3');
-      const dbPath = path.join(__dirname, '..', 'smol_database.db');
+      const dbPath = process.env.SQLITE_PATH || path.join(__dirname, '..', 'smol_database.db');
       sqliteDb = new Database(dbPath);
       sqliteDb.pragma('journal_mode = WAL');
 
@@ -402,6 +422,26 @@ export async function initDatabase() {
         "ALTER TABLE orders ADD COLUMN razorpay_signature TEXT",
         "ALTER TABLE password_resets ADD COLUMN attempts INTEGER DEFAULT 0",
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_payment_id ON orders (razorpay_payment_id)",
+        "ALTER TABLE coupons ADD COLUMN expires_at DATETIME",
+        "ALTER TABLE coupons ADD COLUMN max_uses INTEGER",
+        "ALTER TABLE coupons ADD COLUMN used_count INTEGER DEFAULT 0",
+        "ALTER TABLE coupons ADD COLUMN is_hidden INTEGER DEFAULT 0",
+        "ALTER TABLE orders ADD COLUMN stock_deducted INTEGER DEFAULT 1",
+        "ALTER TABLE orders ADD COLUMN user_id TEXT",
+        "ALTER TABLE razorpay_intents ADD COLUMN breakdown TEXT",
+        "ALTER TABLE razorpay_intents ADD COLUMN user_id TEXT",
+        "ALTER TABLE razorpay_intents ADD COLUMN reserved INTEGER DEFAULT 0",
+        "ALTER TABLE razorpay_intents ADD COLUMN expires_at TEXT",
+        `CREATE TABLE IF NOT EXISTS admin_logs (
+          id TEXT PRIMARY KEY,
+          admin_id TEXT,
+          admin_email TEXT,
+          action TEXT NOT NULL,
+          target TEXT,
+          details TEXT,
+          ip TEXT,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )`,
       ];
       for (const sql of sqliteMigrations) {
         try {
@@ -849,80 +889,22 @@ export async function seedDatabaseIfEmpty() {
        AND (value LIKE '/assets/smol-logo%' OR value IS NULL OR value = '')`
   );
 
-  // Seed initial curated customer reviews when reviews table is empty
-  const reviewCountRow = await get('SELECT COUNT(*) as count FROM reviews');
-  if (Number(reviewCountRow?.count || 0) === 0) {
-    const seedReviews = [
-      [
-        'rev-seed-1',
-        'Aarohi Reddy',
-        'Hyderabad',
-        5,
-        'Still shines like day one',
-        'Have been wearing my solitaire ring and hoop earrings through busy workdays and humid weather — zero tarnish, super lightweight, and the finish looks genuinely expensive.',
-        '2026-11-28 10:15:00',
-      ],
-      [
-        'rev-seed-2',
-        'Meera Nair',
-        'Bengaluru',
-        5,
-        'Truly waterproof & everyday ready',
-        'I barely take off my necklace even after gym and morning showers. The 316L stainless steel stays bright gold without irritating sensitive skin.',
-        '2026-11-26 14:30:00',
-      ],
-      [
-        'rev-seed-3',
-        'Kavya Sharma',
-        'Mumbai',
-        5,
-        'Thoughtful unboxing & delicate finish',
-        'Ordered the floral drop earrings for my sister and ended up keeping a pair for myself. The packaging felt like a quiet luxury gift box.',
-        '2026-11-24 18:45:00',
-      ],
-      [
-        'rev-seed-4',
-        'Divya Menon',
-        'Chennai',
-        5,
-        'Feather-light on the ears',
-        'So comfortable that I forget I am wearing them all day. Love that the designs look minimal yet polished for both kurtas and office shirts.',
-        '2026-11-22 11:20:00',
-      ],
-      [
-        'rev-seed-5',
-        'Rhea Deshmukh',
-        'Pune',
-        4,
-        'Honest quality for the price',
-        'Finally found anti-tarnish everyday jewellery that does not fade after two outings. Delivery was fast and the clasps feel super sturdy.',
-        '2026-11-20 16:05:00',
-      ],
-      [
-        'rev-seed-6',
-        'Nandini Kapoor',
-        'New Delhi',
-        5,
-        'My daily stack staples',
-        'Layered two SMOL chains for a wedding weekend and got endless compliments. Not a single green mark or dull spot afterwards.',
-        '2026-11-18 09:40:00',
-      ],
-    ];
-
-    for (const r of seedReviews) {
-      await run(
-        `INSERT INTO reviews (id, user_id, customer_name, customer_email, location, rating, title, comment, is_verified, is_approved, created_at)
-         VALUES (?, NULL, ?, NULL, ?, ?, ?, ?, 1, 1, ?)`,
-        r
-      );
-    }
-  }
+  // Sample reviews were written by the developer, not by customers. Publishing them as real,
+  // verified reviews is misleading, so they are no longer created and any already in the
+  // database are unpublished. They stay in the admin panel and can be deleted there.
+  await run("UPDATE reviews SET is_approved = 0, is_verified = 0 WHERE id LIKE 'rev-seed-%'");
 
   // Ensure initial admin account exists
   const adminCountRow = await get('SELECT COUNT(*) as count FROM admins');
   if (Number(adminCountRow?.count || 0) === 0) {
     const adminEmail = normalizeEmail(process.env.ADMIN_EMAIL || 'bhargavismol@gmail.com');
-    const adminPassword = String(process.env.ADMIN_PASSWORD || 'SmolAdmin@2026');
+    // Never ship a known default password: without ADMIN_PASSWORD a random one is generated
+    // and printed once to the server console.
+    const envPassword = String(process.env.ADMIN_PASSWORD || '');
+    const adminPassword = envPassword.length >= 8 ? envPassword : crypto.randomBytes(12).toString('base64url');
+    if (envPassword.length < 8) {
+      console.warn(`[SMOL] ADMIN_PASSWORD not set. One-time admin password for ${adminEmail}: ${adminPassword}`);
+    }
     await run(
       `INSERT INTO admins (id, name, email, password_hash, role) VALUES (?, ?, ?, ?, 'admin')`,
       ['admin-primary', 'SMOL Store Owner', adminEmail, hashPassword(adminPassword)]
