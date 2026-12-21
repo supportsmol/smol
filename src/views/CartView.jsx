@@ -198,10 +198,13 @@ export default function CartView() {
 
           {/* Coupon Trigger Card (Matches Image 2 Screen 4) */}
           <div
-            onClick={() => setShowCouponModal(true)}
             className="bg-white rounded-2xl p-3.5 px-4 border border-warm-cream/80 shadow-soft flex items-center justify-between cursor-pointer hover:border-burgundy/40 transition"
           >
-            <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowCouponModal(true)}
+              className="flex flex-1 items-center gap-2.5 text-left"
+            >
               <Tag className="w-4 h-4 text-burgundy" />
               <div className="flex flex-col">
                 <span className="text-xs sm:text-sm font-semibold text-stone-charcoal">
@@ -215,20 +218,18 @@ export default function CartView() {
                   <span className="text-[11px] text-rustic">Have a promo code? Enter here</span>
                 )}
               </div>
-            </div>
+            </button>
             <div className="flex items-center gap-2">
               {appliedCoupon && (
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeCoupon();
-                  }}
+                  type="button"
+                  onClick={() => removeCoupon()}
                   className="text-xs text-burgundy underline font-medium"
                 >
                   Remove
                 </button>
               )}
-              <ChevronRight className="w-4 h-4 text-rustic" />
+              <ChevronRight className="w-4 h-4 text-rustic" aria-hidden="true" />
             </div>
           </div>
         </div>
