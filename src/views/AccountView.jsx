@@ -36,7 +36,6 @@ export default function AccountView() {
     registerUser,
     loginUser,
     logoutUser,
-    deleteAccount,
     requestPasswordReset,
     confirmPasswordReset,
     updateUserProfile,
@@ -44,24 +43,6 @@ export default function AccountView() {
 
   // Auth view state when signed out: 'signin' | 'register' | 'forgot'
   const [authMode, setAuthMode] = useState('signin');
-  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteError, setDeleteError] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDeleteAccount = async (e) => {
-    e.preventDefault();
-    setDeleteError('');
-    setIsDeleting(true);
-    const result = await deleteAccount(deletePassword);
-    setIsDeleting(false);
-    if (!result.success) {
-      setDeleteError(result.error);
-      return;
-    }
-    setDeletePassword('');
-    setShowDeleteAccount(false);
-  };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
@@ -921,74 +902,12 @@ export default function AccountView() {
       {/* Logout Action */}
       <div className="pt-2">
         <button
-          onClick={() => {
-            setAuthMode('signin');
-            setRegPassword('');
-            logoutUser();
-          }}
+          onClick={logoutUser}
           className="w-full py-3.5 px-6 rounded-2xl border border-warm-cream bg-white hover:bg-butter/40 text-stone-charcoal font-semibold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition shadow-soft"
         >
           <LogOut className="w-4 h-4 text-rustic" />
           <span>Sign Out</span>
         </button>
-      </div>
-
-      {/* Delete account */}
-      <div className="rounded-2xl border border-warm-cream bg-white p-4 text-xs text-rustic space-y-3">
-        {!showDeleteAccount ? (
-          <button
-            type="button"
-            onClick={() => setShowDeleteAccount(true)}
-            className="w-full text-center font-semibold text-burgundy underline underline-offset-2"
-          >
-            Delete my account
-          </button>
-        ) : (
-          <form onSubmit={handleDeleteAccount} className="space-y-3">
-            <p className="text-stone-charcoal font-semibold">Delete your SMOL account?</p>
-            <p>
-              Your login, saved details and reviews will be removed permanently. Past orders are
-              kept for tax records, but your name, email and phone are erased from them. This
-              cannot be undone.
-            </p>
-            <label className="block">
-              <span className="block mb-1 font-semibold text-stone-charcoal">Enter your password to confirm</span>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
-                className="w-full rounded-xl border border-warm-cream px-3 py-2.5 text-sm outline-none focus:border-burgundy"
-              />
-            </label>
-            {deleteError && (
-              <p role="alert" className="text-burgundy font-semibold">
-                {deleteError}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowDeleteAccount(false);
-                  setDeletePassword('');
-                  setDeleteError('');
-                }}
-                className="flex-1 py-2.5 rounded-full border border-warm-cream font-semibold text-stone-charcoal"
-              >
-                Keep account
-              </button>
-              <button
-                type="submit"
-                disabled={isDeleting}
-                className="flex-1 py-2.5 rounded-full bg-burgundy text-white font-semibold disabled:opacity-60"
-              >
-                {isDeleting ? 'Deleting…' : 'Delete permanently'}
-              </button>
-            </div>
-          </form>
-        )}
       </div>
 
       {/* Certified declaration */}

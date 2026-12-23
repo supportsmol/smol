@@ -19,44 +19,11 @@ function readStoredList(key) {
 
 const ShopContext = createContext();
 
-// Real page addresses, so links can be shared and refresh / Back work.
-const SIMPLE_VIEWS = ['cart', 'checkout', 'account', 'wishlist', 'about', 'admin'];
-
-function parseLocation() {
-  if (typeof window === 'undefined') return { view: 'home' };
-  const parts = window.location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-  const hash = window.location.hash.toLowerCase();
-  if (hash === '#admin' || hash === '#/admin') return { view: 'admin' };
-  if (parts.length === 0) return { view: 'home' };
-  const [first, second] = parts;
-  const key = first.toLowerCase();
-  if (key === 'product' && second) return { view: 'product', productId: second };
-  if (key === 'category' && second) return { view: 'category', categoryId: second };
-  if (SIMPLE_VIEWS.includes(key)) return { view: key };
-  return { view: 'home' };
-}
-
-function pathFor(view, categoryId, productId) {
-  if (view === 'product' && productId) return `/product/${encodeURIComponent(productId)}`;
-  if (view === 'category' && categoryId) return `/category/${encodeURIComponent(categoryId)}`;
-  if (SIMPLE_VIEWS.includes(view)) return `/${view}`;
-  return '/';
-}
-
-const INITIAL_LOCATION = parseLocation();
-
 export function ShopProvider({ children }) {
   // Navigation State
-  const [currentView, setCurrentView] = useState(INITIAL_LOCATION.view); // home | category | product | cart | checkout | account | wishlist | about | admin
-  const [activeCategory, setActiveCategory] = useState(INITIAL_LOCATION.categoryId || 'rings');
-  const [selectedProduct, setSelectedProduct] = useState(
-    () =>
-      (INITIAL_LOCATION.productId &&
-        PRODUCTS.find((p) => String(p.id) === INITIAL_LOCATION.productId)) || {
-        ...(PRODUCTS[0] || {}),
-        ...(INITIAL_LOCATION.productId ? { id: INITIAL_LOCATION.productId } : {}),
-      }
-  );
+  const [currentView, setCurrentView] = useState('home'); // home | category | product | cart | checkout | account | wishlist | admin
+  const [activeCategory, setActiveCategory] = useState('rings');
+  const [selectedProduct, setSelectedProduct] = useState(PRODUCTS[0]);
 
   // Data States
   const [products, setProducts] = useState(PRODUCTS);
@@ -90,42 +57,11 @@ export function ShopProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(true);
 
   const toastTimerRef = useRef(null);
-  const productsRef = useRef(products);
-  useEffect(() => {
-    productsRef.current = products;
-  }, [products]);
   const currentViewRef = useRef(currentView);
 
   useEffect(() => {
     currentViewRef.current = currentView;
   }, [currentView]);
-
-  // Keep the address bar in step with the page being shown.
-  const selectedProductId = selectedProduct?.id;
-  useEffect(() => {
-    const next = pathFor(currentView, activeCategory, selectedProductId);
-    if (window.location.pathname !== next) {
-      window.history.pushState(null, '', next);
-    }
-  }, [currentView, activeCategory, selectedProductId]);
-
-  // Browser Back / Forward.
-  useEffect(() => {
-    const onPop = () => {
-      const loc = parseLocation();
-      if (loc.categoryId) setActiveCategory(loc.categoryId);
-      if (loc.productId) {
-        setSelectedProduct((prev) =>
-          String(prev?.id) === loc.productId
-            ? prev
-            : productsRef.current.find((p) => String(p.id) === loc.productId) || prev
-        );
-      }
-      setCurrentView(loc.view);
-    };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
 
   useEffect(() => {
     try {
@@ -179,7 +115,7 @@ export function ShopProvider({ children }) {
         setProducts(prodsRes);
         setSelectedProduct((prev) => {
           if (!prev) return prodsRes[0] || null;
-          return prodsRes.find((p) => String(p.id) === String(prev.id)) || prodsRes[0] || prev;
+          return prodsRes.find((p) => p.id === prev.id) || prodsRes[0] || prev;
         });
         if (prodsRes.length > 0) {
           const liveById = new Map(prodsRes.map((p) => [p.id, p]));
@@ -618,26 +554,6 @@ export function ShopProvider({ children }) {
     showToast('Signed out of your account');
   };
 
-  const deleteAccount = async (password) => {
-    try {
-      const res = await fetch('/api/auth/account', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) return { success: false, error: data.error || 'Could not delete your account' };
-      setUser(null);
-      setUserOrders([]);
-      setUserAddresses([]);
-      showToast('Your account has been deleted');
-      return { success: true };
-    } catch {
-      return { success: false, error: 'Unable to reach the server. Please try again.' };
-    }
-  };
-
   const requestPasswordReset = async (email) => {
     try {
       const res = await fetch('/api/auth/forgot-password', {
@@ -763,7 +679,6 @@ export function ShopProvider({ children }) {
         registerUser,
         loginUser,
         logoutUser,
-        deleteAccount,
         requestPasswordReset,
         confirmPasswordReset,
         updateUserProfile,

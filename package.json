@@ -10,9 +10,7 @@
     "server": "node server/index.js",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test tests/*.test.js",
-    "preview": "vite preview",
-    "test:e2e": "vite build && playwright test"
+    "preview": "vite preview"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -31,7 +29,6 @@
     "better-sqlite3": "^13.2.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

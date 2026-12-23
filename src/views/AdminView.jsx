@@ -141,10 +141,6 @@ const BANNER_USAGE_NOTES = {
   category_banner: 'Displays as the top header banner inside Category pages using Badge, Subtitle, and Image.',
 };
 
-// Coupon expiry is picked as a calendar date and lasts until the end of that day (India time).
-const couponDateToInput = (val) => (val ? String(val).slice(0, 10) : '');
-const couponInputToDate = (val) => (val ? `${val}T23:59:59+05:30` : '');
-
 export default function AdminView() {
   const { setCurrentView, showToast, refreshData } = useShop();
 
@@ -214,9 +210,6 @@ export default function AdminView() {
     discount_value: '',
     min_order: '0',
     is_active: 1,
-    expires_on: '',
-    max_uses: '',
-    is_hidden: 0,
   });
 
   const [newProductForm, setNewProductForm] = useState({
@@ -951,29 +944,16 @@ export default function AdminView() {
       const res = await adminFetch('/api/coupons', {
         method: 'POST',
         body: JSON.stringify({
+          ...newCouponForm,
           code: newCouponForm.code.trim().toUpperCase(),
-          discount_type: newCouponForm.discount_type,
           discount_value: parseFloat(newCouponForm.discount_value),
           min_order: parseFloat(newCouponForm.min_order || 0),
-          is_active: newCouponForm.is_active,
-          is_hidden: newCouponForm.is_hidden ? 1 : 0,
-          expires_at: couponInputToDate(newCouponForm.expires_on),
-          max_uses: newCouponForm.max_uses,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Create failed');
       showToast(`Coupon ${data.code} created!`);
-      setNewCouponForm({
-        code: '',
-        discount_type: 'flat',
-        discount_value: '',
-        min_order: '0',
-        is_active: 1,
-        expires_on: '',
-        max_uses: '',
-        is_hidden: 0,
-      });
+      setNewCouponForm({ code: '', discount_type: 'flat', discount_value: '', min_order: '0', is_active: 1 });
       await fetchAllData();
       await refreshData();
     } catch (err) {
@@ -985,19 +965,7 @@ export default function AdminView() {
     try {
       const res = await adminFetch(`/api/coupons/${coupon.id}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          code: coupon.code,
-          discount_type: coupon.discount_type,
-          discount_value: coupon.discount_value,
-          min_order: coupon.min_order,
-          is_active: coupon.is_active,
-          is_hidden: coupon.is_hidden ? 1 : 0,
-          max_uses: coupon.max_uses ?? '',
-          expires_at:
-            coupon.expires_on !== undefined
-              ? couponInputToDate(coupon.expires_on)
-              : coupon.expires_at || '',
-        }),
+        body: JSON.stringify(coupon),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Update failed');
@@ -2443,37 +2411,6 @@ export default function AdminView() {
                       className={inputClass}
                     />
                   </div>
-                  <div>
-                    <label className="font-bold text-stone-charcoal block mb-1">Expires on (optional)</label>
-                    <input
-                      type="date"
-                      value={newCouponForm.expires_on}
-                      onChange={(e) => setNewCouponForm({ ...newCouponForm, expires_on: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label className="font-bold text-stone-charcoal block mb-1">Usage limit (optional)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder="Unlimited"
-                      value={newCouponForm.max_uses}
-                      onChange={(e) => setNewCouponForm({ ...newCouponForm, max_uses: e.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 sm:col-span-2 self-end pb-2 font-semibold text-stone-charcoal">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(newCouponForm.is_hidden)}
-                      onChange={(e) =>
-                        setNewCouponForm({ ...newCouponForm, is_hidden: e.target.checked ? 1 : 0 })
-                      }
-                    />
-                    Secret code (not shown to shoppers on the site)
-                  </label>
                 </div>
                 <button
                   type="submit"
@@ -2519,11 +2456,6 @@ export default function AdminView() {
                             {Number(cpn.min_order) > 0
                               ? ` • Min order ₹${Number(cpn.min_order).toLocaleString('en-IN')}`
                               : ' • No minimum order'}
-                            {` • Used ${Number(cpn.used_count || 0)}${
-                              cpn.max_uses ? ` of ${cpn.max_uses}` : ''
-                            } times`}
-                            {cpn.expires_at ? ` • Expires ${couponDateToInput(cpn.expires_at)}` : ''}
-                            {Number(cpn.is_hidden) === 1 ? ' • Secret' : ''}
                           </p>
                         </div>
 
@@ -2627,14 +2559,11 @@ export default function AdminView() {
                           onChange={(e) => handleUpdateOrderStatus(order.id, e.target.value)}
                           className="text-xs font-bold py-1.5 px-3 rounded-full border border-warm-cream bg-butter/40 outline-none cursor-pointer"
                         >
-                          <option value="Pending">Pending (not confirmed)</option>
                           <option value="Confirmed">Confirmed</option>
                           <option value="Processing">Processing</option>
                           <option value="Shipped">Shipped</option>
                           <option value="Delivered">Delivered</option>
                           <option value="Cancelled">Cancelled</option>
-                          <option value="Returned">Returned</option>
-                          <option value="Needs Review">Needs Review (paid, stock short)</option>
                         </select>
                       </div>
                     </div>
@@ -3705,43 +3634,6 @@ export default function AdminView() {
                   className={inputClass}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-stone-charcoal block mb-1">Expires on</label>
-                  <input
-                    type="date"
-                    value={
-                      editingCoupon.expires_on !== undefined
-                        ? editingCoupon.expires_on
-                        : couponDateToInput(editingCoupon.expires_at)
-                    }
-                    onChange={(e) => setEditingCoupon({ ...editingCoupon, expires_on: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-stone-charcoal block mb-1">Usage limit</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="Unlimited"
-                    value={editingCoupon.max_uses ?? ''}
-                    onChange={(e) => setEditingCoupon({ ...editingCoupon, max_uses: e.target.value })}
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 font-semibold text-stone-charcoal">
-                <input
-                  type="checkbox"
-                  checked={Number(editingCoupon.is_hidden) === 1}
-                  onChange={(e) =>
-                    setEditingCoupon({ ...editingCoupon, is_hidden: e.target.checked ? 1 : 0 })
-                  }
-                />
-                Secret code (not shown to shoppers on the site)
-              </label>
               <div className="pt-2 flex gap-2">
                 <button
                   type="button"

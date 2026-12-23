@@ -26,6 +26,7 @@ function ViewFallback() {
 function MainContent() {
   const {
     currentView,
+    setCurrentView,
     selectedProduct,
     toastMessage,
     showSplash,
@@ -33,9 +34,16 @@ function MainContent() {
     storeSettings,
   } = useShop();
 
-  // The admin panel opens only at /admin (or #admin); the shop context reads the address.
+  // URL routing for admin (/admin, #admin, ?admin)
   useEffect(() => {
-    if (currentView === 'admin' && setShowSplash) setShowSplash(false);
+    const isPathAdmin = window.location.pathname.toLowerCase().includes('admin');
+    const isHashAdmin = window.location.hash.toLowerCase().includes('admin');
+    const isSearchAdmin = window.location.search.toLowerCase().includes('admin');
+    if (isPathAdmin || isHashAdmin || isSearchAdmin) {
+      if (setShowSplash) setShowSplash(false);
+      setCurrentView('admin');
+    }
+    // Run once on initial mount for URL-based admin navigation
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

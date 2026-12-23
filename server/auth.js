@@ -159,28 +159,10 @@ export function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(computedBuf, expectedBuf);
 }
 
-// Short fingerprint of the stored password hash. Tokens carry it, so changing or
-// resetting a password invalidates every session issued before the change.
-export function passwordVersion(passwordHash) {
-  return crypto
-    .createHmac('sha256', getAuthSecret())
-    .update(String(passwordHash || ''))
-    .digest('base64url')
-    .slice(0, 16);
-}
-
-export function tokenMatchesPassword(payload, passwordHash) {
-  if (!payload || typeof payload.pv !== 'string') return false;
-  const a = Buffer.from(payload.pv, 'utf8');
-  const b = Buffer.from(passwordVersion(passwordHash), 'utf8');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
 export function signSessionToken(user) {
   const payload = {
     sub: user.id,
     email: normalizeEmail(user.email),
-    pv: passwordVersion(user.password_hash),
     exp: Date.now() + SESSION_TTL_MS,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -226,7 +208,6 @@ export function signAdminToken(admin) {
     sub: admin.id,
     email: normalizeEmail(admin.email),
     role: 'admin',
-    pv: passwordVersion(admin.password_hash),
     exp: Date.now() + ADMIN_SESSION_TTL_MS,
   };
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

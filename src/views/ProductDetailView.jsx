@@ -271,8 +271,6 @@ export default function ProductDetailView() {
                   key={idx}
                   type="button"
                   onClick={() => setActiveImageIndex(idx)}
-                  aria-label={`Show image ${idx + 1} of ${images.length}`}
-                  aria-pressed={safeImageIndex === idx}
                   className={`w-16 h-16 rounded-xl overflow-hidden bg-[#FAF6F0] border-2 transition shrink-0 ${
                     safeImageIndex === idx
                       ? 'border-burgundy ring-2 ring-burgundy/20'
@@ -691,8 +689,6 @@ export default function ProductDetailView() {
                       setActiveImageIndex(idx);
                       resetZoom();
                     }}
-                    aria-label={`Show image ${idx + 1} of ${images.length}`}
-                    aria-pressed={activeImageIndex === idx}
                     className={`w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 transition ${
                       activeImageIndex === idx
                         ? 'border-golden opacity-100'

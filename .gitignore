@@ -33,7 +33,3 @@ smol-hostinger.zip
 .hostinger
 .env
 .env.*
-
-# Playwright
-e2e-report
-test-results
